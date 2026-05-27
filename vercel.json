@@ -1,0 +1,11 @@
+{
+  "buildCommand": "npm --prefix dashboard_app ci && npm --prefix dashboard_app run build",
+  "outputDirectory": "dashboard_app/dist",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

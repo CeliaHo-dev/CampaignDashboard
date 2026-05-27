@@ -23,11 +23,14 @@ import {
 import {
   Activity,
   BarChart3,
+  CalendarDays,
   Filter,
   Globe2,
   LineChart,
   PieChart as PieChartIcon,
+  Rocket,
   Search,
+  ShieldCheck,
   Sparkles,
   Table2,
   TrendingUp,
@@ -181,6 +184,18 @@ const COPY = {
     tableMetric: 'Selected metric',
     tableCpm: 'CPM',
     tableCtr: 'CTR',
+    dataScopeTitle: 'Data scope',
+    dataScopeBody: 'Bundled dummy CSVs only; no upload, no backend, no raw data path.',
+    deployTitle: 'Vercel ready',
+    deployBody: 'Root and app configs both build the isolated dashboard app.',
+    activeSliceTitle: 'Active slice',
+    analystLensTitle: 'Analyst lens',
+    analystLensBody: 'Read scale, efficiency, video depth, and action quality together.',
+    selectedPeriod: 'Selected period',
+    recordsLoaded: 'records loaded',
+    funnel: 'Full-funnel quality',
+    syntheticGuardrail: 'Privacy guardrail',
+    syntheticGuardrailBody: 'This view is generated from synthetic campaign records only.',
   },
   vi: {
     appTitle: 'Dashboard Chiến Dịch Beauty Synthetic',
@@ -249,6 +264,89 @@ const COPY = {
   },
 }
 
+const FIXED_VI_COPY: typeof COPY.en = {
+  appTitle: 'Dashboard Chiến Dịch Beauty Synthetic',
+  appSubtitle: 'Chỉ dùng dữ liệu dummy | Phân tích campaign cao cấp | Sẵn sàng deploy Vercel',
+  story: 'Bảng Câu Chuyện',
+  overview: 'Tổng Quan Điều Hành',
+  platform: 'Đào Sâu Nền Tảng',
+  brand: 'Thương Hiệu & Mục Tiêu',
+  creative: 'Phòng Lab Creative',
+  language: 'Ngôn ngữ',
+  filters: 'Bộ lọc',
+  all: 'Tất cả',
+  dateStart: 'Từ ngày',
+  dateEnd: 'Đến ngày',
+  platformFilter: 'Nền tảng',
+  brandFilter: 'Thương hiệu',
+  objectiveFilter: 'Mục tiêu',
+  campaignFilter: 'Loại campaign',
+  creativeSearch: 'Tìm creative',
+  metric: 'Chỉ số',
+  spend: 'Chi tiêu',
+  impressions: 'Hiển thị',
+  clicks: 'Lượt click',
+  views: 'Lượt xem video',
+  engagements: 'Tương tác',
+  actions: 'Hành động',
+  cpm: 'CPM',
+  cpc: 'CPC',
+  ctr: 'CTR',
+  vtr: 'VTR',
+  totalSpend: 'Tổng chi tiêu',
+  reachScale: 'Hiển thị',
+  traffic: 'Click',
+  videoDepth: 'Độ sâu video',
+  actionBase: 'Hành động',
+  efficiency: 'Hiệu quả',
+  rows: 'Dòng dữ liệu',
+  months: 'Tháng',
+  momentum: 'Đà tăng theo tháng',
+  platformSplit: 'Cơ cấu nền tảng',
+  objectiveMix: 'Cơ cấu mục tiêu',
+  brandContribution: 'Đóng góp thương hiệu',
+  platformPacing: 'Nhịp chạy theo nền tảng',
+  efficiencyTrend: 'Xu hướng hiệu quả',
+  heatmap: 'Heatmap thương hiệu x mục tiêu',
+  leaderboard: 'Xếp hạng creative',
+  scatter: 'Chi tiêu vs chỉ số đang chọn',
+  top: 'Nhóm dẫn đầu',
+  bottom: 'Nhóm cần theo dõi',
+  noData: 'Không có dữ liệu phù hợp với bộ lọc hiện tại.',
+  dummyBadge: 'Bộ dữ liệu synthetic',
+  analystNotes: 'Góc nhìn analyst',
+  peakMonth: 'Tháng cao điểm',
+  efficientPlatform: 'Nền tảng hiệu quả nhất',
+  leadingBrand: 'Thương hiệu dẫn đầu',
+  widestReach: 'Mục tiêu tạo reach lớn nhất',
+  reset: 'Đặt lại',
+  tableBrand: 'Thương hiệu',
+  tableObjective: 'Mục tiêu',
+  tableCreative: 'Creative',
+  tablePlatform: 'Nền tảng',
+  tableSpend: 'Chi tiêu',
+  tableMetric: 'Chỉ số đã chọn',
+  tableCpm: 'CPM',
+  tableCtr: 'CTR',
+  dataScopeTitle: 'Phạm vi dữ liệu',
+  dataScopeBody: 'Chỉ dùng CSV dummy đóng gói; không upload, không backend, không đường dẫn raw data.',
+  deployTitle: 'Sẵn sàng Vercel',
+  deployBody: 'Config ở root và trong app đều build đúng dashboard tách biệt.',
+  activeSliceTitle: 'Lát cắt đang xem',
+  analystLensTitle: 'Góc nhìn analyst',
+  analystLensBody: 'Đọc đồng thời quy mô, hiệu quả, độ sâu video và chất lượng hành động.',
+  selectedPeriod: 'Giai đoạn đang chọn',
+  recordsLoaded: 'dòng dữ liệu',
+  funnel: 'Chất lượng phễu',
+  syntheticGuardrail: 'Chốt an toàn dữ liệu',
+  syntheticGuardrailBody: 'Toàn bộ dashboard này chỉ đọc dữ liệu campaign synthetic.',
+}
+
+const UI_COPY: Record<Lang, typeof COPY.en> = {
+  en: COPY.en,
+  vi: FIXED_VI_COPY,
+}
+
 const METRICS: { key: MetricKey; labelKey: keyof typeof COPY.en }[] = [
   { key: 'spend', labelKey: 'spend' },
   { key: 'impressions', labelKey: 'impressions' },
@@ -287,7 +385,7 @@ function App() {
   const [loadError, setLoadError] = useState('')
   const [activeTab, setActiveTab] = useState<TabKey>('story')
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS)
-  const t = (key: keyof typeof COPY.en) => COPY[language][key]
+  const t = (key: keyof typeof COPY.en) => UI_COPY[language][key]
 
   useEffect(() => {
     loadRecords()
@@ -383,6 +481,8 @@ function App() {
         </label>
       </section>
 
+      <ContextRail records={records} filteredRecords={filteredRecords} metricLabel={metricLabel} language={language} t={t} />
+
       <nav className="tabs" aria-label="Dashboard tabs">
         {TABS.map((tab) => {
           const Icon = tab.icon
@@ -409,6 +509,62 @@ function App() {
         />
       ) : null}
     </main>
+  )
+}
+
+function ContextRail({
+  records,
+  filteredRecords,
+  metricLabel,
+  language,
+  t,
+}: {
+  records: CampaignRecord[]
+  filteredRecords: CampaignRecord[]
+  metricLabel: string
+  language: Lang
+  t: (key: keyof typeof COPY.en) => string
+}) {
+  const period = dateRangeLabel(filteredRecords, language)
+  const share = records.length > 0 ? filteredRecords.length / records.length : 0
+  const cards = [
+    {
+      icon: <ShieldCheck size={18} />,
+      label: t('dataScopeTitle'),
+      value: t('syntheticGuardrail'),
+      detail: t('dataScopeBody'),
+    },
+    {
+      icon: <Rocket size={18} />,
+      label: t('deployTitle'),
+      value: 'Vercel',
+      detail: t('deployBody'),
+    },
+    {
+      icon: <CalendarDays size={18} />,
+      label: t('activeSliceTitle'),
+      value: `${formatInteger(filteredRecords.length, language)} / ${formatInteger(records.length, language)}`,
+      detail: `${t('selectedPeriod')}: ${period} | ${formatPercent(share, language)} ${t('recordsLoaded')}`,
+    },
+    {
+      icon: <Activity size={18} />,
+      label: t('analystLensTitle'),
+      value: metricLabel,
+      detail: t('analystLensBody'),
+    },
+  ]
+
+  return (
+    <section className="context-rail">
+      {cards.map((card) => (
+        <article className="context-card" key={card.label}>
+          <div>{card.icon}</div>
+          <span>{card.label}</span>
+          <strong>{card.value}</strong>
+          <p>{card.detail}</p>
+        </article>
+      ))}
+    </section>
   )
 }
 
@@ -517,6 +673,9 @@ function StoryBoard({
             <Bar dataKey="value" radius={[0, 8, 8, 0]} fill="#0f9f8f" />
           </BarChart>
         </ResponsiveContainer>
+      </ChartCard>
+      <ChartCard title={t('funnel')} icon={<ShieldCheck size={18} />} wide>
+        <FunnelPanel totals={totals} language={language} t={t} />
       </ChartCard>
     </section>
   )
@@ -750,6 +909,40 @@ function KpiStrip({ totals, language, t }: { totals: Totals; language: Lang; t: 
         </article>
       ))}
     </section>
+  )
+}
+
+function FunnelPanel({ totals, language, t }: { totals: Totals; language: Lang; t: (key: keyof typeof COPY.en) => string }) {
+  const steps = [
+    { label: t('spend'), value: totals.spend, display: formatMoney(totals.spend, language) },
+    { label: t('impressions'), value: totals.impressions, display: formatInteger(totals.impressions, language) },
+    { label: t('clicks'), value: totals.clicks, display: formatInteger(totals.clicks, language) },
+    { label: t('views'), value: totals.views, display: formatInteger(totals.views, language) },
+    { label: t('actions'), value: totals.actions, display: formatInteger(totals.actions, language) },
+  ]
+  const max = Math.max(...steps.map((step) => step.value), 1)
+
+  return (
+    <div className="funnel-panel">
+      <div className="funnel-copy">
+        <span>{t('syntheticGuardrail')}</span>
+        <strong>{t('syntheticGuardrailBody')}</strong>
+        <p>{t('analystLensBody')}</p>
+      </div>
+      <div className="funnel-bars">
+        {steps.map((step) => (
+          <div className="funnel-step" key={step.label}>
+            <div className="funnel-label">
+              <span>{step.label}</span>
+              <strong>{step.display}</strong>
+            </div>
+            <div className="funnel-track">
+              <div style={{ width: `${Math.max(4, (step.value / max) * 100)}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -1205,6 +1398,20 @@ function metricValue(totals: Totals, metric: MetricKey) {
 
 function rate(numerator: number, denominator: number) {
   return denominator > 0 ? numerator / denominator : 0
+}
+
+function dateRangeLabel(records: CampaignRecord[], language: Lang) {
+  if (records.length === 0) return '-'
+  const dates = records.map((record) => record.date).sort()
+  return `${shortDate(dates[0], language)} - ${shortDate(dates.at(-1) ?? dates[0], language)}`
+}
+
+function shortDate(date: string, language: Lang) {
+  return new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: '2-digit',
+  }).format(new Date(`${date}T00:00:00`))
 }
 
 function monthName(date: string, language: Lang) {

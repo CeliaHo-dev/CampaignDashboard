@@ -1,0 +1,10 @@
+{
+  "name": "campaign-dashboard-root",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "npm --prefix dashboard_app ci && npm --prefix dashboard_app run build",
+    "dev": "npm --prefix dashboard_app run dev",
+    "preview": "npm --prefix dashboard_app run preview"
+  }
+}
