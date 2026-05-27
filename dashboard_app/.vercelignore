@@ -1,0 +1,10 @@
+node_modules
+dist
+tunnel_logs
+.env
+.env.*
+*.local
+../.env
+../Data For Dashboard - RAW_*.csv
+../tools
+../dummy_data/compat
