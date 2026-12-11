@@ -1,6 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { parse } from 'papaparse'
-import { toPng } from 'html-to-image'
 import {
   Area,
   AreaChart,
@@ -25,29 +24,20 @@ import {
   Activity,
   BarChart3,
   CalendarDays,
-  Download,
   Filter,
   Globe2,
   LineChart,
   PieChart as PieChartIcon,
-  Rocket,
   Search,
-  Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Table2,
-  Target,
   TrendingUp,
 } from 'lucide-react'
 
 type Platform = 'TikTok' | 'Facebook'
 type Lang = 'en' | 'vi'
-type TabKey = 'story' | 'overview' | 'platform' | 'brand' | 'creative' | 'planning'
-type PlanningMode = 'budget' | 'goal' | 'creative'
-type BenchmarkMode = 'filtered' | 'all'
-type SimulationMode = 'scenario' | 'monteCarlo' | 'both'
-type ForecastScenarioName = 'downside' | 'base' | 'upside'
+type TabKey = 'story' | 'overview' | 'platform' | 'brand' | 'creative'
 type MetricKey =
   | 'spend'
   | 'impressions'
@@ -116,85 +106,6 @@ type GroupPoint = Totals & {
   value: number
 }
 
-type ForecastAssumptions = {
-  planningMode: PlanningMode
-  benchmarkMode: BenchmarkMode
-  simulationMode: SimulationMode
-  budget: number
-  duration: number
-  startDate: string
-  tiktokShare: number
-  creativeCount: number
-  cpmLift: number
-  ctrLift: number
-  vtrLift: number
-  engagementLift: number
-  actionLift: number
-  riskLevel: number
-  goalMetric: MetricKey
-  goalValue: number
-  objectiveMix: Record<string, number>
-  advancedOverrides: Record<string, ForecastOverride>
-}
-
-type ForecastOverride = {
-  spendShare?: number
-  cpm?: number
-  ctr?: number
-  vtr?: number
-  engagementRate?: number
-  actionRate?: number
-}
-
-type ForecastBenchmark = {
-  key: string
-  platform: Platform
-  objective: string
-  spendShare: number
-  cpm: number
-  ctr: number
-  vtr: number
-  engagementRate: number
-  actionRate: number
-}
-
-type ForecastScenario = Totals & {
-  scenario: ForecastScenarioName
-  budget: number
-  probabilityToTarget: number
-  creativeScore: number
-}
-
-type ForecastRow = {
-  date: string
-  scenario: ForecastScenarioName
-  platform: Platform
-  objective: string
-  spend: number
-  impressions: number
-  clicks: number
-  views: number
-  engagements: number
-  actions: number
-}
-
-type MonteCarloSummary = {
-  p10: number
-  p50: number
-  p90: number
-  probabilityToTarget: number
-}
-
-type ForecastResult = {
-  rows: ForecastRow[]
-  scenarios: ForecastScenario[]
-  monteCarlo: MonteCarloSummary
-  benchmarks: ForecastBenchmark[]
-  effectiveBudget: number
-  creativeScore: number
-  recommendationNotes: string[]
-}
-
 const DATA_FILES = {
   TikTok: '/data/Data%20For%20Dashboard%20-%20DUMMY_TT.csv',
   Facebook: '/data/Data%20For%20Dashboard%20-%20DUMMY_FB.csv',
@@ -210,7 +121,7 @@ const PALETTE = ['#9c6b5b', '#2f6fde', '#0f9f8f', '#d59b36', '#7d5cc7', '#4f7c45
 const COPY = {
   en: {
     appTitle: 'Synthetic Beauty Campaign Dashboard',
-    appSubtitle: 'Dummy data only | Premium campaign analytics | Vercel-ready',
+    appSubtitle: 'Automated weekly performance reporting | Meta × TikTok | Synthetic data',
     story: 'Story Board',
     overview: 'Executive Overview',
     platform: 'Platform Deep Dive',
@@ -242,9 +153,7 @@ const COPY = {
     traffic: 'Clicks',
     videoDepth: 'Video depth',
     actionBase: 'Actions',
-    efficiency: 'Efficiency',
     rows: 'Rows',
-    months: 'Months',
     momentum: 'Monthly momentum',
     platformSplit: 'Platform split',
     objectiveMix: 'Objective mix',
@@ -254,7 +163,6 @@ const COPY = {
     heatmap: 'Brand x objective heatmap',
     leaderboard: 'Creative leaderboard',
     scatter: 'Spend vs selected metric',
-    top: 'Top performers',
     bottom: 'Bottom performers',
     noData: 'No records match the current filters.',
     dummyBadge: 'Synthetic dataset',
@@ -272,10 +180,6 @@ const COPY = {
     tableMetric: 'Selected metric',
     tableCpm: 'CPM',
     tableCtr: 'CTR',
-    dataScopeTitle: 'Data scope',
-    dataScopeBody: 'Bundled dummy CSVs only; no upload, no backend, no raw data path.',
-    deployTitle: 'Vercel ready',
-    deployBody: 'Root and app configs both build the isolated dashboard app.',
     activeSliceTitle: 'Active slice',
     analystLensTitle: 'Analyst lens',
     analystLensBody: 'Read scale, efficiency, video depth, and action quality together.',
@@ -284,76 +188,10 @@ const COPY = {
     funnel: 'Full-funnel quality',
     syntheticGuardrail: 'Privacy guardrail',
     syntheticGuardrailBody: 'This view is generated from synthetic campaign records only.',
-    planning: 'Planning',
-    planningTitle: 'Next campaign planner',
-    planningSubtitle: 'Simulate budget, goal, and creative plans from synthetic benchmarks only.',
-    planningMode: 'Planning mode',
-    budgetMode: 'Budget',
-    goalMode: 'Goal',
-    creativeMode: 'Creative',
-    benchmarkSource: 'Benchmark source',
-    currentSlice: 'Current filtered slice',
-    allHistory: 'All dummy history',
-    simulationMode: 'Simulation',
-    scenarioMode: 'Scenario',
-    monteCarloMode: 'Monte Carlo',
-    bothMode: 'Both',
-    budgetInput: 'Budget',
-    durationInput: 'Duration',
-    startDateInput: 'Start date',
-    tiktokShareInput: 'TikTok share',
-    creativeCountInput: 'Creative count',
-    cpmLiftInput: 'CPM lift',
-    ctrLiftInput: 'CTR lift',
-    vtrLiftInput: 'VTR lift',
-    engagementLiftInput: 'Engagement lift',
-    actionLiftInput: 'Action lift',
-    riskInput: 'Risk level',
-    goalMetricInput: 'Goal metric',
-    goalValueInput: 'Goal value',
-    objectiveMixInput: 'Objective mix',
-    simpleAssumptions: 'Simple assumptions',
-    advancedOverrides: 'Advanced overrides',
-    forecastBoard: 'Export-ready planning board',
-    scenarioRanges: 'Scenario ranges',
-    confidenceBand: 'Confidence band',
-    forecastTrend: 'Forecast trend',
-    planBreakdown: 'Plan breakdown',
-    goalGap: 'Goal gap',
-    creativeSufficiency: 'Creative sufficiency',
-    recommendations: 'Recommendations',
-    downloadPng: 'Download PNG',
-    downloadCsv: 'Download CSV',
-    downside: 'Downside',
-    base: 'Base',
-    upside: 'Upside',
-    p10: 'P10',
-    p50: 'P50',
-    p90: 'P90',
-    hitProbability: 'Hit probability',
-    requiredBudget: 'Required budget',
-    spendShare: 'Spend share',
-    engagementRate: 'Engagement rate',
-    actionRate: 'Action rate',
-    days: 'days',
-    planningNote: 'Forecasts are planning simulations, not guarantees.',
-    quickPresets: 'Quick presets',
-    presetBalanced: 'Balanced',
-    presetEfficiency: 'Efficiency',
-    presetGrowth: 'Growth',
-    livePreview: 'Live plan pulse',
-    dailySpend: 'Daily spend',
-    platformMix: 'Platform mix',
-    goalConfidence: 'Goal confidence',
-    showAdvanced: 'Show advanced',
-    hideAdvanced: 'Hide advanced',
-    activeOverrides: 'active overrides',
-    advancedPreview: 'Top benchmark rows are ready for optional override.',
-    updatingForecast: 'Updating forecast',
   },
   vi: {
     appTitle: 'Dashboard Chiến Dịch Beauty Synthetic',
-    appSubtitle: 'Chỉ dùng dữ liệu dummy | Phân tích campaign cao cấp | Sẵn sàng deploy Vercel',
+    appSubtitle: 'Báo cáo hiệu quả campaign tự động hằng tuần | Meta × TikTok | Dữ liệu synthetic',
     story: 'Bảng Câu Chuyện',
     overview: 'Tổng Quan Điều Hành',
     platform: 'Đào Sâu Nền Tảng',
@@ -385,9 +223,7 @@ const COPY = {
     traffic: 'Click',
     videoDepth: 'Độ sâu video',
     actionBase: 'Hành động',
-    efficiency: 'Hiệu quả',
     rows: 'Dòng dữ liệu',
-    months: 'Tháng',
     momentum: 'Đà tăng theo tháng',
     platformSplit: 'Cơ cấu nền tảng',
     objectiveMix: 'Cơ cấu mục tiêu',
@@ -397,7 +233,6 @@ const COPY = {
     heatmap: 'Heatmap thương hiệu x mục tiêu',
     leaderboard: 'Xếp hạng creative',
     scatter: 'Chi tiêu vs chỉ số đang chọn',
-    top: 'Nhóm dẫn đầu',
     bottom: 'Nhóm cần theo dõi',
     noData: 'Không có dữ liệu phù hợp với bộ lọc hiện tại.',
     dummyBadge: 'Bộ dữ liệu synthetic',
@@ -420,7 +255,7 @@ const COPY = {
 
 const FIXED_VI_COPY: typeof COPY.en = {
   appTitle: 'Dashboard Chiến Dịch Beauty Synthetic',
-  appSubtitle: 'Chỉ dùng dữ liệu dummy | Phân tích campaign cao cấp | Sẵn sàng deploy Vercel',
+  appSubtitle: 'Báo cáo hiệu quả campaign tự động hằng tuần | Meta × TikTok | Dữ liệu synthetic',
   story: 'Bảng Câu Chuyện',
   overview: 'Tổng Quan Điều Hành',
   platform: 'Đào Sâu Nền Tảng',
@@ -452,9 +287,7 @@ const FIXED_VI_COPY: typeof COPY.en = {
   traffic: 'Click',
   videoDepth: 'Độ sâu video',
   actionBase: 'Hành động',
-  efficiency: 'Hiệu quả',
   rows: 'Dòng dữ liệu',
-  months: 'Tháng',
   momentum: 'Đà tăng theo tháng',
   platformSplit: 'Cơ cấu nền tảng',
   objectiveMix: 'Cơ cấu mục tiêu',
@@ -464,7 +297,6 @@ const FIXED_VI_COPY: typeof COPY.en = {
   heatmap: 'Heatmap thương hiệu x mục tiêu',
   leaderboard: 'Xếp hạng creative',
   scatter: 'Chi tiêu vs chỉ số đang chọn',
-  top: 'Nhóm dẫn đầu',
   bottom: 'Nhóm cần theo dõi',
   noData: 'Không có dữ liệu phù hợp với bộ lọc hiện tại.',
   dummyBadge: 'Bộ dữ liệu synthetic',
@@ -482,10 +314,6 @@ const FIXED_VI_COPY: typeof COPY.en = {
   tableMetric: 'Chỉ số đã chọn',
   tableCpm: 'CPM',
   tableCtr: 'CTR',
-  dataScopeTitle: 'Phạm vi dữ liệu',
-  dataScopeBody: 'Chỉ dùng CSV dummy đóng gói; không upload, không backend, không đường dẫn raw data.',
-  deployTitle: 'Sẵn sàng Vercel',
-  deployBody: 'Config ở root và trong app đều build đúng dashboard tách biệt.',
   activeSliceTitle: 'Lát cắt đang xem',
   analystLensTitle: 'Góc nhìn analyst',
   analystLensBody: 'Đọc đồng thời quy mô, hiệu quả, độ sâu video và chất lượng hành động.',
@@ -494,72 +322,6 @@ const FIXED_VI_COPY: typeof COPY.en = {
   funnel: 'Chất lượng phễu',
   syntheticGuardrail: 'Chốt an toàn dữ liệu',
   syntheticGuardrailBody: 'Toàn bộ dashboard này chỉ đọc dữ liệu campaign synthetic.',
-  planning: 'Planning',
-  planningTitle: 'Lap ke hoach campaign tiep theo',
-  planningSubtitle: 'Mo phong budget, muc tieu va creative tu benchmark synthetic.',
-  planningMode: 'Kieu planning',
-  budgetMode: 'Budget',
-  goalMode: 'Muc tieu',
-  creativeMode: 'Creative',
-  benchmarkSource: 'Nguon benchmark',
-  currentSlice: 'Lat cat dang loc',
-  allHistory: 'Toan bo dummy history',
-  simulationMode: 'Mo phong',
-  scenarioMode: 'Kich ban',
-  monteCarloMode: 'Monte Carlo',
-  bothMode: 'Ca hai',
-  budgetInput: 'Budget',
-  durationInput: 'Thoi luong',
-  startDateInput: 'Ngay bat dau',
-  tiktokShareInput: 'Ty trong TikTok',
-  creativeCountInput: 'So creative',
-  cpmLiftInput: 'Dieu chinh CPM',
-  ctrLiftInput: 'Dieu chinh CTR',
-  vtrLiftInput: 'Dieu chinh VTR',
-  engagementLiftInput: 'Dieu chinh tuong tac',
-  actionLiftInput: 'Dieu chinh hanh dong',
-  riskInput: 'Muc rui ro',
-  goalMetricInput: 'Chi so muc tieu',
-  goalValueInput: 'Gia tri muc tieu',
-  objectiveMixInput: 'Co cau muc tieu',
-  simpleAssumptions: 'Assumption nhanh',
-  advancedOverrides: 'Override nang cao',
-  forecastBoard: 'Board planning san sang export',
-  scenarioRanges: 'Dai kich ban',
-  confidenceBand: 'Dai tin cay',
-  forecastTrend: 'Xu huong forecast',
-  planBreakdown: 'Co cau ke hoach',
-  goalGap: 'Khoang cach muc tieu',
-  creativeSufficiency: 'Do du creative',
-  recommendations: 'Khuyen nghi',
-  downloadPng: 'Tai PNG',
-  downloadCsv: 'Tai CSV',
-  downside: 'Downside',
-  base: 'Base',
-  upside: 'Upside',
-  p10: 'P10',
-  p50: 'P50',
-  p90: 'P90',
-  hitProbability: 'Xac suat dat',
-  requiredBudget: 'Budget can co',
-  spendShare: 'Ty trong chi tieu',
-  engagementRate: 'Ty le tuong tac',
-  actionRate: 'Ty le hanh dong',
-  days: 'ngay',
-  planningNote: 'Forecast chi de ho tro planning, khong phai cam ket thong ke.',
-  quickPresets: 'Preset nhanh',
-  presetBalanced: 'Can bang',
-  presetEfficiency: 'Toi uu hieu qua',
-  presetGrowth: 'Tang toc',
-  livePreview: 'Mach ke hoach live',
-  dailySpend: 'Chi/ngay',
-  platformMix: 'Co cau nen tang',
-  goalConfidence: 'Do tin cay muc tieu',
-  showAdvanced: 'Mo nang cao',
-  hideAdvanced: 'An nang cao',
-  activeOverrides: 'override dang bat',
-  advancedPreview: 'Cac dong benchmark chinh da san sang de override khi can.',
-  updatingForecast: 'Dang tinh lai forecast',
 }
 
 const UI_COPY: Record<Lang, typeof COPY.en> = {
@@ -580,15 +342,12 @@ const METRICS: { key: MetricKey; labelKey: keyof typeof COPY.en }[] = [
   { key: 'vtr', labelKey: 'vtr' },
 ]
 
-const MONTE_CARLO_SAMPLE_COUNT = 96
-
 const TABS: { key: TabKey; labelKey: keyof typeof COPY.en; icon: typeof BarChart3 }[] = [
   { key: 'story', labelKey: 'story', icon: Sparkles },
   { key: 'overview', labelKey: 'overview', icon: BarChart3 },
   { key: 'platform', labelKey: 'platform', icon: LineChart },
   { key: 'brand', labelKey: 'brand', icon: Table2 },
   { key: 'creative', labelKey: 'creative', icon: Activity },
-  { key: 'planning', labelKey: 'planning', icon: Rocket },
 ]
 
 const INITIAL_FILTERS: Filters = {
@@ -719,12 +478,11 @@ function App() {
       </nav>
 
       {loadError ? <EmptyState message={loadError} /> : null}
-      {!loadError && filteredRecords.length === 0 && activeTab !== 'planning' ? <EmptyState message={t('noData')} /> : null}
-      {!loadError && (filteredRecords.length > 0 || (activeTab === 'planning' && records.length > 0)) ? (
+      {!loadError && filteredRecords.length === 0 ? <EmptyState message={t('noData')} /> : null}
+      {!loadError && filteredRecords.length > 0 ? (
         <DashboardTab
           activeTab={activeTab}
           records={filteredRecords}
-          allRecords={records}
           totals={totals}
           metric={filters.metric}
           metricLabel={metricLabel}
@@ -752,18 +510,6 @@ function ContextRail({
   const period = dateRangeLabel(filteredRecords, language)
   const share = records.length > 0 ? filteredRecords.length / records.length : 0
   const cards = [
-    {
-      icon: <ShieldCheck size={18} />,
-      label: t('dataScopeTitle'),
-      value: t('syntheticGuardrail'),
-      detail: t('dataScopeBody'),
-    },
-    {
-      icon: <Rocket size={18} />,
-      label: t('deployTitle'),
-      value: 'Vercel',
-      detail: t('deployBody'),
-    },
     {
       icon: <CalendarDays size={18} />,
       label: t('activeSliceTitle'),
@@ -795,7 +541,6 @@ function ContextRail({
 function DashboardTab({
   activeTab,
   records,
-  allRecords,
   totals,
   metric,
   metricLabel,
@@ -804,7 +549,6 @@ function DashboardTab({
 }: {
   activeTab: TabKey
   records: CampaignRecord[]
-  allRecords: CampaignRecord[]
   totals: Totals
   metric: MetricKey
   metricLabel: string
@@ -823,520 +567,7 @@ function DashboardTab({
   if (activeTab === 'brand') {
     return <BrandObjective records={records} metric={metric} metricLabel={metricLabel} language={language} t={t} />
   }
-  if (activeTab === 'planning') {
-    return <PlanningTab filteredRecords={records} allRecords={allRecords} language={language} t={t} />
-  }
   return <CreativeLab records={records} metric={metric} metricLabel={metricLabel} language={language} t={t} />
-}
-
-function PlanningTab({
-  filteredRecords,
-  allRecords,
-  language,
-  t,
-}: {
-  filteredRecords: CampaignRecord[]
-  allRecords: CampaignRecord[]
-  language: Lang
-  t: (key: keyof typeof COPY.en) => string
-}) {
-  const boardRef = useRef<HTMLDivElement>(null)
-  const [assumptions, setAssumptions] = useState<ForecastAssumptions>(() => createInitialAssumptions(allRecords))
-  const [showAdvanced, setShowAdvanced] = useState(false)
-  const deferredAssumptions = useDeferredValue(assumptions)
-  const benchmarkRecords = useMemo(
-    () => (deferredAssumptions.benchmarkMode === 'filtered' && filteredRecords.length > 0 ? filteredRecords : allRecords),
-    [allRecords, deferredAssumptions.benchmarkMode, filteredRecords],
-  )
-  const result = useMemo(() => simulateForecast(benchmarkRecords, deferredAssumptions), [deferredAssumptions, benchmarkRecords])
-  const objectiveOptions = useMemo(() => topObjectives(benchmarkRecords, 5), [benchmarkRecords])
-  const advancedRows = useMemo(() => result.benchmarks.slice(0, showAdvanced ? 10 : 4), [result.benchmarks, showAdvanced])
-  const baseScenario = result.scenarios.find((scenario) => scenario.scenario === 'base') ?? result.scenarios[0]
-  const activeGoalMetric = deferredAssumptions.goalMetric
-  const targetMetricLabel = t(METRICS.find((metric) => metric.key === activeGoalMetric)?.labelKey ?? 'impressions')
-  const trendRows = useMemo(() => forecastTrendRows(result.rows, language, activeGoalMetric), [activeGoalMetric, language, result.rows])
-  const breakdownRows = useMemo(() => forecastBreakdownRows(result.rows, activeGoalMetric), [activeGoalMetric, result.rows])
-  const goalValue = deferredAssumptions.goalValue
-  const goalGap = goalValue > 0 ? metricValue(baseScenario, activeGoalMetric) - goalValue : 0
-  const maxScenarioMetric = Math.max(...result.scenarios.map((scenario) => metricValue(scenario, activeGoalMetric)), 1)
-  const appliedOverrideCount = Object.values(assumptions.advancedOverrides).filter((override) =>
-    Object.values(override).some((value) => value !== undefined),
-  ).length
-  const isForecastPending = deferredAssumptions !== assumptions
-
-  const updateAssumption = <K extends keyof ForecastAssumptions>(key: K, value: ForecastAssumptions[K]) => {
-    setAssumptions((current) => ({ ...current, [key]: value }))
-  }
-
-  const updateObjectiveMix = (objective: string, value: number) => {
-    setAssumptions((current) => ({
-      ...current,
-      objectiveMix: { ...current.objectiveMix, [objective]: value },
-    }))
-  }
-
-  const updateOverride = (key: string, field: keyof ForecastOverride, value: number | undefined) => {
-    setAssumptions((current) => ({
-      ...current,
-      advancedOverrides: {
-        ...current.advancedOverrides,
-        [key]: {
-          ...(current.advancedOverrides[key] ?? {}),
-          [field]: value,
-        },
-      },
-    }))
-  }
-
-  const applyPreset = (preset: 'balanced' | 'efficiency' | 'growth') => {
-    setAssumptions((current) => {
-      if (preset === 'efficiency') {
-        return {
-          ...current,
-          cpmLift: -12,
-          ctrLift: 18,
-          vtrLift: 8,
-          engagementLift: 10,
-          actionLift: 8,
-          riskLevel: 30,
-        }
-      }
-      if (preset === 'growth') {
-        return {
-          ...current,
-          budget: Math.round(current.budget * 1.2),
-          tiktokShare: clamp(current.tiktokShare + 10, 0, 100),
-          creativeCount: Math.min(80, current.creativeCount + 6),
-          cpmLift: 8,
-          ctrLift: 12,
-          vtrLift: 18,
-          engagementLift: 12,
-          actionLift: 14,
-          riskLevel: 62,
-        }
-      }
-      return {
-        ...current,
-        cpmLift: 0,
-        ctrLift: 0,
-        vtrLift: 0,
-        engagementLift: 0,
-        actionLift: 0,
-        riskLevel: 45,
-      }
-    })
-  }
-
-  return (
-    <section className="planning-layout">
-      <section className="planning-controls">
-        <ChartCard title={t('simpleAssumptions')} icon={<SlidersHorizontal size={18} />} wide>
-          <div className="planner-mode-grid">
-            <SegmentedControl
-              label={t('planningMode')}
-              value={assumptions.planningMode}
-              options={[
-                { value: 'budget', label: t('budgetMode') },
-                { value: 'goal', label: t('goalMode') },
-                { value: 'creative', label: t('creativeMode') },
-              ]}
-              onChange={(value) => updateAssumption('planningMode', value as PlanningMode)}
-            />
-            <SegmentedControl
-              label={t('benchmarkSource')}
-              value={assumptions.benchmarkMode}
-              options={[
-                { value: 'filtered', label: t('currentSlice') },
-                { value: 'all', label: t('allHistory') },
-              ]}
-              onChange={(value) => updateAssumption('benchmarkMode', value as BenchmarkMode)}
-            />
-            <SegmentedControl
-              label={t('simulationMode')}
-              value={assumptions.simulationMode}
-              options={[
-                { value: 'scenario', label: t('scenarioMode') },
-                { value: 'monteCarlo', label: t('monteCarloMode') },
-                { value: 'both', label: t('bothMode') },
-              ]}
-              onChange={(value) => updateAssumption('simulationMode', value as SimulationMode)}
-            />
-          </div>
-          <div className="planning-presets">
-            <span>{t('quickPresets')}</span>
-            <button type="button" onClick={() => applyPreset('balanced')}>{t('presetBalanced')}</button>
-            <button type="button" onClick={() => applyPreset('efficiency')}>{t('presetEfficiency')}</button>
-            <button type="button" onClick={() => applyPreset('growth')}>{t('presetGrowth')}</button>
-          </div>
-          <div className="planner-input-grid">
-            <NumberField label={t('budgetInput')} value={assumptions.budget} step={10000000} min={0} onChange={(value) => updateAssumption('budget', value)} />
-            <NumberField label={t('durationInput')} value={assumptions.duration} step={1} min={1} max={120} suffix={t('days')} onChange={(value) => updateAssumption('duration', value)} />
-            <label className="field">
-              <span>{t('startDateInput')}</span>
-              <input type="date" value={assumptions.startDate} onChange={(event) => updateAssumption('startDate', event.target.value)} />
-            </label>
-            <RangeField label={t('tiktokShareInput')} value={assumptions.tiktokShare} min={0} max={100} suffix="%" onChange={(value) => updateAssumption('tiktokShare', value)} />
-            <RangeField label={t('creativeCountInput')} value={assumptions.creativeCount} min={1} max={80} onChange={(value) => updateAssumption('creativeCount', value)} />
-            <RangeField label={t('riskInput')} value={assumptions.riskLevel} min={0} max={100} suffix="%" onChange={(value) => updateAssumption('riskLevel', value)} />
-            <RangeField label={t('cpmLiftInput')} value={assumptions.cpmLift} min={-40} max={60} suffix="%" onChange={(value) => updateAssumption('cpmLift', value)} />
-            <RangeField label={t('ctrLiftInput')} value={assumptions.ctrLift} min={-60} max={100} suffix="%" onChange={(value) => updateAssumption('ctrLift', value)} />
-            <RangeField label={t('vtrLiftInput')} value={assumptions.vtrLift} min={-60} max={100} suffix="%" onChange={(value) => updateAssumption('vtrLift', value)} />
-            <RangeField label={t('engagementLiftInput')} value={assumptions.engagementLift} min={-60} max={100} suffix="%" onChange={(value) => updateAssumption('engagementLift', value)} />
-            <RangeField label={t('actionLiftInput')} value={assumptions.actionLift} min={-60} max={100} suffix="%" onChange={(value) => updateAssumption('actionLift', value)} />
-            <label className="field">
-              <span>{t('goalMetricInput')}</span>
-              <select value={assumptions.goalMetric} onChange={(event) => updateAssumption('goalMetric', event.target.value as MetricKey)}>
-                {(['impressions', 'clicks', 'views', 'engagements', 'actions'] as MetricKey[]).map((metric) => (
-                  <option key={metric} value={metric}>
-                    {t(METRICS.find((item) => item.key === metric)?.labelKey ?? 'impressions')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <NumberField label={t('goalValueInput')} value={assumptions.goalValue} step={100000} min={0} onChange={(value) => updateAssumption('goalValue', value)} />
-          </div>
-          <div className="objective-mix">
-            <h3>{t('objectiveMixInput')}</h3>
-            <div>
-              {objectiveOptions.map((objective) => (
-                <RangeField
-                  key={objective}
-                  label={objective}
-                  value={Math.round(assumptions.objectiveMix[objective] ?? objectiveSpendShare(benchmarkRecords, objective) * 100)}
-                  min={0}
-                  max={100}
-                  suffix="%"
-                  onChange={(value) => updateObjectiveMix(objective, value)}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="forecast-pulse">
-            <article>
-              <span>{t('dailySpend')}</span>
-              <strong>{formatMoney(result.effectiveBudget / Math.max(1, deferredAssumptions.duration), language)}</strong>
-              <div className="pulse-track">
-                <div style={{ width: `${clamp((result.effectiveBudget / Math.max(1, deferredAssumptions.duration)) / 50000000 * 100, 4, 100)}%` }} />
-              </div>
-            </article>
-            <article>
-              <span>{t('platformMix')}</span>
-              <strong>{deferredAssumptions.tiktokShare}% TikTok</strong>
-              <div className="split-track">
-                <div style={{ width: `${clamp(deferredAssumptions.tiktokShare, 0, 100)}%` }} />
-              </div>
-            </article>
-            <article>
-              <span>{t('goalConfidence')}</span>
-              <strong>{formatPercent(result.monteCarlo.probabilityToTarget, language)}</strong>
-              <div className="pulse-track teal">
-                <div style={{ width: `${clamp(result.monteCarlo.probabilityToTarget * 100, 4, 100)}%` }} />
-              </div>
-            </article>
-            <article>
-              <span>{t('creativeSufficiency')}</span>
-              <strong>{Math.round(result.creativeScore)}/100</strong>
-              <div className="pulse-track gold">
-                <div style={{ width: `${clamp(result.creativeScore, 4, 100)}%` }} />
-              </div>
-            </article>
-          </div>
-        </ChartCard>
-
-        <ChartCard title={t('advancedOverrides')} icon={<Settings2 size={18} />} wide>
-          <div className="advanced-toggle-row">
-            <div>
-              <strong>{appliedOverrideCount} {t('activeOverrides')}</strong>
-              <p>{t('advancedPreview')}</p>
-            </div>
-            <button type="button" className="icon-button ghost compact" onClick={() => setShowAdvanced((current) => !current)}>
-              <Settings2 size={16} />
-              <span>{showAdvanced ? t('hideAdvanced') : t('showAdvanced')}</span>
-            </button>
-          </div>
-          {showAdvanced ? (
-            <div className="table-wrap planning-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t('tablePlatform')}</th>
-                    <th>{t('tableObjective')}</th>
-                    <th>{t('spendShare')}</th>
-                    <th>{t('tableCpm')}</th>
-                    <th>{t('tableCtr')}</th>
-                    <th>{t('vtr')}</th>
-                    <th>{t('engagementRate')}</th>
-                    <th>{t('actionRate')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {advancedRows.map((row) => {
-                    const override = assumptions.advancedOverrides[row.key] ?? {}
-                    return (
-                      <tr key={row.key}>
-                        <td>{row.platform}</td>
-                        <td>{row.objective}</td>
-                        <td><MiniNumber value={override.spendShare} placeholder={row.spendShare * 100} onChange={(value) => updateOverride(row.key, 'spendShare', value)} /></td>
-                        <td><MiniNumber value={override.cpm} placeholder={row.cpm} onChange={(value) => updateOverride(row.key, 'cpm', value)} /></td>
-                        <td><MiniNumber value={override.ctr} placeholder={row.ctr * 100} onChange={(value) => updateOverride(row.key, 'ctr', value === undefined ? undefined : value / 100)} /></td>
-                        <td><MiniNumber value={override.vtr} placeholder={row.vtr * 100} onChange={(value) => updateOverride(row.key, 'vtr', value === undefined ? undefined : value / 100)} /></td>
-                        <td><MiniNumber value={override.engagementRate} placeholder={row.engagementRate * 100} onChange={(value) => updateOverride(row.key, 'engagementRate', value === undefined ? undefined : value / 100)} /></td>
-                        <td><MiniNumber value={override.actionRate} placeholder={row.actionRate * 100} onChange={(value) => updateOverride(row.key, 'actionRate', value === undefined ? undefined : value / 100)} /></td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="advanced-preview-grid">
-              {advancedRows.map((row) => (
-                <article key={row.key}>
-                  <span>{row.platform}</span>
-                  <strong>{row.objective}</strong>
-                  <p>{formatPercent(row.spendShare, language)} | CPM {formatMoney(row.cpm, language)} | CTR {formatPercent(row.ctr, language)}</p>
-                </article>
-              ))}
-            </div>
-          )}
-        </ChartCard>
-      </section>
-
-      <section className="tab-grid">
-        <div ref={boardRef} className={`planning-board${isForecastPending ? ' is-updating' : ''}`}>
-          <div className="planning-board-header">
-            <div>
-              <div className="eyebrow">
-                <Rocket size={15} />
-                <span>{t('forecastBoard')}</span>
-              </div>
-              <h2>{t('planningTitle')}</h2>
-              <p>{t('planningSubtitle')}</p>
-            </div>
-            <div className="planner-actions">
-              {isForecastPending ? <span className="refresh-pill">{t('updatingForecast')}</span> : null}
-              <button className="icon-button" onClick={() => downloadPlanningPng(boardRef, t('planning'))}>
-                <Download size={17} />
-                <span>{t('downloadPng')}</span>
-              </button>
-              <button className="icon-button ghost" onClick={() => downloadForecastCsv(result, deferredAssumptions)}>
-                <Download size={17} />
-                <span>{t('downloadCsv')}</span>
-              </button>
-            </div>
-          </div>
-
-          <section className="kpi-strip planning-kpis">
-            <article className="kpi-card">
-              <span>{deferredAssumptions.planningMode === 'goal' ? t('requiredBudget') : t('budgetInput')}</span>
-              <strong>{formatMoney(result.effectiveBudget, language)}</strong>
-              <small>{deferredAssumptions.duration} {t('days')}</small>
-            </article>
-            <article className="kpi-card">
-              <span>{t('reachScale')}</span>
-              <strong>{formatInteger(baseScenario.impressions, language)}</strong>
-              <small>CPM {formatMoney(metricValue(baseScenario, 'cpm'), language)}</small>
-            </article>
-            <article className="kpi-card">
-              <span>{t('traffic')}</span>
-              <strong>{formatInteger(baseScenario.clicks, language)}</strong>
-              <small>CTR {formatPercent(metricValue(baseScenario, 'ctr'), language)}</small>
-            </article>
-            <article className="kpi-card">
-              <span>{targetMetricLabel}</span>
-              <strong>{formatMetric(metricValue(baseScenario, activeGoalMetric), activeGoalMetric, language)}</strong>
-              <small>{t('hitProbability')}: {formatPercent(result.monteCarlo.probabilityToTarget, language)}</small>
-            </article>
-            <article className="kpi-card">
-              <span>{t('creativeSufficiency')}</span>
-              <strong>{Math.round(result.creativeScore)}/100</strong>
-              <small>{t('planningNote')}</small>
-            </article>
-          </section>
-
-          <section className="planning-board-grid">
-            <ChartCard title={t('scenarioRanges')} icon={<Target size={18} />}>
-              <div className="scenario-grid">
-                {result.scenarios.map((scenario) => {
-                  const value = metricValue(scenario, activeGoalMetric)
-                  return (
-                    <article className={`scenario-card ${scenario.scenario}`} key={scenario.scenario}>
-                      <span>{t(scenario.scenario)}</span>
-                      <strong>{formatMetric(value, activeGoalMetric, language)}</strong>
-                      <div className="scenario-meter">
-                        <div style={{ width: `${clamp((value / maxScenarioMetric) * 100, 5, 100)}%` }} />
-                      </div>
-                      <p>{t('spend')}: {formatMoney(scenario.budget, language)}</p>
-                    </article>
-                  )
-                })}
-              </div>
-              {(deferredAssumptions.simulationMode === 'monteCarlo' || deferredAssumptions.simulationMode === 'both') ? (
-                <div className="confidence-row">
-                  <span>{t('p10')}: {formatMetric(result.monteCarlo.p10, activeGoalMetric, language)}</span>
-                  <span>{t('p50')}: {formatMetric(result.monteCarlo.p50, activeGoalMetric, language)}</span>
-                  <span>{t('p90')}: {formatMetric(result.monteCarlo.p90, activeGoalMetric, language)}</span>
-                </div>
-              ) : null}
-            </ChartCard>
-
-            <ChartCard title={t('forecastTrend')} icon={<TrendingUp size={18} />}>
-              <ResponsiveContainer width="100%" height={320}>
-                <ComposedChart data={trendRows}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} />
-                  <YAxis tickFormatter={(value) => compact(value, language)} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(value) => formatMetric(Number(value), activeGoalMetric, language)} />
-                  <Legend />
-                  <Area type="monotone" dataKey="downside" name={t('downside')} fill="#eadfd6" stroke="#d59b36" strokeWidth={1.5} />
-                  <Line type="monotone" dataKey="base" name={t('base')} stroke="#2f6fde" strokeWidth={3} dot={false} />
-                  <Line type="monotone" dataKey="upside" name={t('upside')} stroke="#0f9f8f" strokeWidth={2} dot={false} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title={t('planBreakdown')} icon={<BarChart3 size={18} />}>
-              <ResponsiveContainer width="100%" height={320}>
-                <BarChart data={breakdownRows} layout="vertical" margin={{ left: 12, right: 24 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" tickFormatter={(value) => compact(value, language)} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="name" width={140} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(value) => formatMetric(Number(value), activeGoalMetric, language)} />
-                  <Bar dataKey="value" fill="#9c6b5b" radius={[0, 8, 8, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard title={t('recommendations')} icon={<Sparkles size={18} />}>
-              <div className="insight-list planning-notes">
-                <article className="insight">
-                  <span>{t('goalGap')}</span>
-                  <strong>{formatMetric(goalGap, activeGoalMetric, language)}</strong>
-                  <p>{goalGap >= 0 ? t('upside') : t('downside')} vs {formatMetric(goalValue, activeGoalMetric, language)}</p>
-                </article>
-                {result.recommendationNotes.map((note) => (
-                  <article className="insight" key={note}>
-                    <span>{t('analystNotes')}</span>
-                    <strong>{t('planning')}</strong>
-                    <p>{note}</p>
-                  </article>
-                ))}
-              </div>
-            </ChartCard>
-          </section>
-        </div>
-      </section>
-    </section>
-  )
-}
-
-function SegmentedControl({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="segmented-field">
-      <span>{label}</span>
-      <div>
-        {options.map((option) => (
-          <button key={option.value} className={value === option.value ? 'active' : ''} onClick={() => onChange(option.value)}>
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function RangeField({
-  label,
-  value,
-  min,
-  max,
-  suffix = '',
-  onChange,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  suffix?: string
-  onChange: (value: number) => void
-}) {
-  const progress = max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0
-  return (
-    <label className="range-field">
-      <span>{label}</span>
-      <strong>{formatPlainNumber(value)}{suffix}</strong>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        style={{ '--range-progress': `${progress}%` } as React.CSSProperties}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-    </label>
-  )
-}
-
-function NumberField({
-  label,
-  value,
-  min = 0,
-  max,
-  step = 1,
-  suffix = '',
-  onChange,
-}: {
-  label: string
-  value: number
-  min?: number
-  max?: number
-  step?: number
-  suffix?: string
-  onChange: (value: number) => void
-}) {
-  return (
-    <label className="field number-field">
-      <span>{label}</span>
-      <div>
-        <input type="number" min={min} max={max} step={step} value={Math.round(value)} onChange={(event) => onChange(Number(event.target.value) || 0)} />
-        {suffix ? <small>{suffix}</small> : null}
-      </div>
-    </label>
-  )
-}
-
-function MiniNumber({
-  value,
-  placeholder,
-  onChange,
-}: {
-  value?: number
-  placeholder: number
-  onChange: (value: number | undefined) => void
-}) {
-  const displayValue = value === undefined ? '' : Number((value >= 0 && value < 1 ? value * 100 : value).toFixed(4))
-  return (
-    <input
-      className="mini-number"
-      type="number"
-      value={displayValue}
-      placeholder={formatPlainNumber(placeholder)}
-      onChange={(event) => {
-        const next = event.target.value.trim()
-        onChange(next === '' ? undefined : Number(next))
-      }}
-    />
-  )
 }
 
 function StoryBoard({
@@ -1870,540 +1101,6 @@ function HeatmapTable({ data, metric, language }: { data: { brands: string[]; ob
       </div>
     </div>
   )
-}
-
-function createInitialAssumptions(records: CampaignRecord[]): ForecastAssumptions {
-  const latestDate = records.map((record) => record.date).sort().at(-1) ?? '2027-05-26'
-  const totalSpend = metricTotalFromRecords(records, 'spend') || 1
-  const tikTokSpend = metricTotalFromRecords(records.filter((record) => record.platform === 'TikTok'), 'spend')
-  return {
-    planningMode: 'budget',
-    benchmarkMode: 'filtered',
-    simulationMode: 'both',
-    budget: 850000000,
-    duration: 30,
-    startDate: addDays(latestDate, 1),
-    tiktokShare: Math.round((tikTokSpend / totalSpend) * 100),
-    creativeCount: 24,
-    cpmLift: 0,
-    ctrLift: 0,
-    vtrLift: 0,
-    engagementLift: 0,
-    actionLift: 0,
-    riskLevel: 45,
-    goalMetric: 'impressions',
-    goalValue: 75000000,
-    objectiveMix: {},
-    advancedOverrides: {},
-  }
-}
-
-function simulateForecast(records: CampaignRecord[], assumptions: ForecastAssumptions): ForecastResult {
-  const benchmarks = buildForecastBenchmarks(records)
-  const shares = buildForecastShares(records, benchmarks, assumptions)
-  const creativeScore = creativeSufficiency(records, assumptions)
-  const baseBudget =
-    assumptions.planningMode === 'goal'
-      ? requiredBudgetForGoal(benchmarks, shares, assumptions, creativeScore)
-      : Math.max(0, assumptions.budget)
-  const effectiveBudget = Number.isFinite(baseBudget) && baseBudget > 0 ? baseBudget : Math.max(0, assumptions.budget)
-  const scenarioNames: ForecastScenarioName[] = ['downside', 'base', 'upside']
-  const rows = scenarioNames.flatMap((scenario) =>
-    buildScenarioRows(benchmarks, shares, assumptions, scenario, effectiveBudget, creativeScore),
-  )
-  const scenarios = scenarioNames.map((scenario) => forecastScenarioSummary(rows.filter((row) => row.scenario === scenario), scenario, effectiveBudget, creativeScore))
-  const monteCarlo =
-    assumptions.simulationMode === 'scenario'
-      ? approximateConfidence(scenarios, assumptions)
-      : runMonteCarlo(benchmarks, shares, assumptions, effectiveBudget, creativeScore)
-  const recommendationNotes = buildForecastRecommendations(assumptions, scenarios, monteCarlo, creativeScore)
-  return { rows, scenarios, monteCarlo, benchmarks, effectiveBudget, creativeScore, recommendationNotes }
-}
-
-function buildForecastBenchmarks(records: CampaignRecord[]): ForecastBenchmark[] {
-  const globalTotals = aggregate(records)
-  const groups = new Map<string, CampaignRecord[]>()
-  records.forEach((record) => {
-    const key = forecastKey(record.platform, record.objective)
-    const existing = groups.get(key)
-    if (existing) existing.push(record)
-    else groups.set(key, [record])
-  })
-
-  const fallbackCpm = Math.max(1000, metricValue(globalTotals, 'cpm') || 9000)
-  const fallbackCtr = Math.max(0.0001, metricValue(globalTotals, 'ctr') || 0.001)
-  const fallbackVtr = Math.max(0.0001, metricValue(globalTotals, 'vtr') || 0.02)
-  const fallbackEngagementRate = Math.max(0.0001, rate(globalTotals.engagements, globalTotals.engagementImpressions) || 0.01)
-  const fallbackActionRate = Math.max(0.000001, rate(globalTotals.actions, globalTotals.impressions) || 0.00008)
-  const totalSpend = Math.max(1, globalTotals.spend)
-
-  const benchmarks = [...groups.entries()]
-    .map(([key, items]) => {
-      const totals = aggregate(items)
-      const first = items[0]
-      return {
-        key,
-        platform: first.platform,
-        objective: first.objective,
-        spendShare: totals.spend / totalSpend,
-        cpm: metricValue(totals, 'cpm') || fallbackCpm,
-        ctr: metricValue(totals, 'ctr') || fallbackCtr,
-        vtr: metricValue(totals, 'vtr') || fallbackVtr,
-        engagementRate: rate(totals.engagements, totals.engagementImpressions) || fallbackEngagementRate,
-        actionRate: rate(totals.actions, totals.impressions) || fallbackActionRate,
-      }
-    })
-    .sort((a, b) => b.spendShare - a.spendShare)
-
-  if (benchmarks.length > 0) return benchmarks
-  return [
-    {
-      key: forecastKey('TikTok', 'REACH'),
-      platform: 'TikTok',
-      objective: 'REACH',
-      spendShare: 0.5,
-      cpm: fallbackCpm,
-      ctr: fallbackCtr,
-      vtr: fallbackVtr,
-      engagementRate: fallbackEngagementRate,
-      actionRate: fallbackActionRate,
-    },
-    {
-      key: forecastKey('Facebook', 'REACH'),
-      platform: 'Facebook',
-      objective: 'REACH',
-      spendShare: 0.5,
-      cpm: fallbackCpm,
-      ctr: fallbackCtr,
-      vtr: fallbackVtr,
-      engagementRate: fallbackEngagementRate,
-      actionRate: fallbackActionRate,
-    },
-  ]
-}
-
-function buildForecastShares(records: CampaignRecord[], benchmarks: ForecastBenchmark[], assumptions: ForecastAssumptions) {
-  const objectiveShares = normalizedObjectiveShares(records, assumptions.objectiveMix)
-  const platformShares: Record<Platform, number> = {
-    TikTok: clamp(assumptions.tiktokShare / 100, 0, 1),
-    Facebook: clamp(1 - assumptions.tiktokShare / 100, 0, 1),
-  }
-  const rawShares = benchmarks.map((benchmark) => {
-    const override = assumptions.advancedOverrides[benchmark.key]
-    const simpleShare = platformShares[benchmark.platform] * (objectiveShares[benchmark.objective] ?? benchmark.spendShare)
-    return {
-      key: benchmark.key,
-      share: override?.spendShare !== undefined ? Math.max(0, override.spendShare / 100) : Math.max(0, simpleShare),
-    }
-  })
-  const total = rawShares.reduce((sum, item) => sum + item.share, 0) || 1
-  return Object.fromEntries(rawShares.map((item) => [item.key, item.share / total]))
-}
-
-function buildScenarioRows(
-  benchmarks: ForecastBenchmark[],
-  shares: Record<string, number>,
-  assumptions: ForecastAssumptions,
-  scenario: ForecastScenarioName,
-  budget: number,
-  creativeScore: number,
-): ForecastRow[] {
-  const days = Math.max(1, Math.round(assumptions.duration))
-  const scenarioRate = scenarioMultiplier(scenario, assumptions.riskLevel)
-  const rows: ForecastRow[] = []
-  for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
-    const date = addDays(assumptions.startDate, dayIndex)
-    benchmarks.forEach((benchmark) => {
-      const override = assumptions.advancedOverrides[benchmark.key] ?? {}
-      const spend = (budget * (shares[benchmark.key] ?? benchmark.spendShare)) / days
-      const cpm = Math.max(200, (override.cpm ?? benchmark.cpm) * liftFactor(assumptions.cpmLift) * scenarioRate.cpm)
-      const impressions = spend > 0 ? (spend / cpm) * 1000 : 0
-      const ctr = clamp((override.ctr ?? benchmark.ctr) * liftFactor(assumptions.ctrLift) * scenarioRate.rate * creativeRateFactor(creativeScore), 0, 0.5)
-      const vtr = clamp((override.vtr ?? benchmark.vtr) * liftFactor(assumptions.vtrLift) * scenarioRate.rate * creativeRateFactor(creativeScore), 0, 0.9)
-      const engagementRate = clamp((override.engagementRate ?? benchmark.engagementRate) * liftFactor(assumptions.engagementLift) * scenarioRate.rate * creativeRateFactor(creativeScore), 0, 0.9)
-      const actionRate = clamp((override.actionRate ?? benchmark.actionRate) * liftFactor(assumptions.actionLift) * scenarioRate.rate * creativeRateFactor(creativeScore), 0, 0.25)
-      rows.push({
-        date,
-        scenario,
-        platform: benchmark.platform,
-        objective: benchmark.objective,
-        spend,
-        impressions,
-        clicks: impressions * ctr,
-        views: impressions * vtr,
-        engagements: impressions * engagementRate,
-        actions: impressions * actionRate,
-      })
-    })
-  }
-  return rows
-}
-
-function forecastScenarioSummary(rows: ForecastRow[], scenario: ForecastScenarioName, budget: number, creativeScore: number): ForecastScenario {
-  const totals = rows.reduce<Totals>(
-    (next, row) => {
-      next.rows += 1
-      next.spend += row.spend
-      next.impressions += row.impressions
-      next.clicks += row.clicks
-      next.clickSpend += row.spend
-      next.clickImpressions += row.impressions
-      next.views += row.views
-      next.viewImpressions += row.impressions
-      next.engagements += row.engagements
-      next.engagementSpend += row.spend
-      next.engagementImpressions += row.impressions
-      next.actions += row.actions
-      next.actionSpend += row.spend
-      return next
-    },
-    emptyTotals(),
-  )
-  return { ...totals, scenario, budget, probabilityToTarget: 0, creativeScore }
-}
-
-function requiredBudgetForGoal(
-  benchmarks: ForecastBenchmark[],
-  shares: Record<string, number>,
-  assumptions: ForecastAssumptions,
-  creativeScore: number,
-) {
-  const efficiency = benchmarks.reduce((sum, benchmark) => {
-    const override = assumptions.advancedOverrides[benchmark.key] ?? {}
-    const share = shares[benchmark.key] ?? benchmark.spendShare
-    const cpm = Math.max(200, (override.cpm ?? benchmark.cpm) * liftFactor(assumptions.cpmLift))
-    const impressionsPerSpend = 1000 / cpm
-    const rateFactorValue = creativeRateFactor(creativeScore)
-    const metricPerSpend = (() => {
-      if (assumptions.goalMetric === 'impressions') return impressionsPerSpend
-      if (assumptions.goalMetric === 'clicks') return impressionsPerSpend * clamp((override.ctr ?? benchmark.ctr) * liftFactor(assumptions.ctrLift) * rateFactorValue, 0, 0.5)
-      if (assumptions.goalMetric === 'views') return impressionsPerSpend * clamp((override.vtr ?? benchmark.vtr) * liftFactor(assumptions.vtrLift) * rateFactorValue, 0, 0.9)
-      if (assumptions.goalMetric === 'engagements') return impressionsPerSpend * clamp((override.engagementRate ?? benchmark.engagementRate) * liftFactor(assumptions.engagementLift) * rateFactorValue, 0, 0.9)
-      if (assumptions.goalMetric === 'actions') return impressionsPerSpend * clamp((override.actionRate ?? benchmark.actionRate) * liftFactor(assumptions.actionLift) * rateFactorValue, 0, 0.25)
-      return 0
-    })()
-    return sum + share * metricPerSpend
-  }, 0)
-  return efficiency > 0 ? assumptions.goalValue / efficiency : assumptions.budget
-}
-
-function approximateConfidence(scenarios: ForecastScenario[], assumptions: ForecastAssumptions): MonteCarloSummary {
-  const values = scenarios.map((scenario) => metricValue(scenario, assumptions.goalMetric)).sort((a, b) => a - b)
-  const downside = values[0] ?? 0
-  const base = values[1] ?? downside
-  const upside = values[2] ?? base
-  const target = assumptions.goalValue
-  const probabilityToTarget =
-    target <= 0
-      ? 0
-      : target <= downside
-        ? 0.92
-        : target <= base
-          ? 0.62 + ((base - target) / Math.max(1, base - downside)) * 0.24
-          : target <= upside
-            ? 0.18 + ((upside - target) / Math.max(1, upside - base)) * 0.4
-            : 0.06
-  return {
-    p10: downside,
-    p50: base,
-    p90: upside,
-    probabilityToTarget: clamp(probabilityToTarget, 0, 0.98),
-  }
-}
-
-function runMonteCarlo(
-  benchmarks: ForecastBenchmark[],
-  shares: Record<string, number>,
-  assumptions: ForecastAssumptions,
-  budget: number,
-  creativeScore: number,
-): MonteCarloSummary {
-  const seed = hashString(JSON.stringify({ ...assumptions, startDate: assumptions.startDate }))
-  const random = seededRandom(seed)
-  const samples = Array.from({ length: MONTE_CARLO_SAMPLE_COUNT }, () => {
-    const risk = assumptions.riskLevel / 100
-    const cpmShock = 1 + normalish(random) * (0.08 + risk * 0.26)
-    const rateShock = 1 + normalish(random) * (0.08 + risk * 0.28)
-    return benchmarks.reduce((sum, benchmark) => {
-      const override = assumptions.advancedOverrides[benchmark.key] ?? {}
-      const spend = budget * (shares[benchmark.key] ?? benchmark.spendShare)
-      const cpm = Math.max(200, (override.cpm ?? benchmark.cpm) * liftFactor(assumptions.cpmLift) * cpmShock)
-      const impressions = spend > 0 ? (spend / cpm) * 1000 : 0
-      const creativeFactor = creativeRateFactor(creativeScore)
-      const metric = (() => {
-        if (assumptions.goalMetric === 'impressions') return impressions
-        if (assumptions.goalMetric === 'clicks') return impressions * clamp((override.ctr ?? benchmark.ctr) * liftFactor(assumptions.ctrLift) * creativeFactor * rateShock, 0, 0.5)
-        if (assumptions.goalMetric === 'views') return impressions * clamp((override.vtr ?? benchmark.vtr) * liftFactor(assumptions.vtrLift) * creativeFactor * rateShock, 0, 0.9)
-        if (assumptions.goalMetric === 'engagements') return impressions * clamp((override.engagementRate ?? benchmark.engagementRate) * liftFactor(assumptions.engagementLift) * creativeFactor * rateShock, 0, 0.9)
-        if (assumptions.goalMetric === 'actions') return impressions * clamp((override.actionRate ?? benchmark.actionRate) * liftFactor(assumptions.actionLift) * creativeFactor * rateShock, 0, 0.25)
-        return 0
-      })()
-      return sum + metric
-    }, 0)
-  }).sort((a, b) => a - b)
-  const target = assumptions.goalValue
-  return {
-    p10: percentile(samples, 0.1),
-    p50: percentile(samples, 0.5),
-    p90: percentile(samples, 0.9),
-    probabilityToTarget: target > 0 ? samples.filter((sample) => sample >= target).length / samples.length : 0,
-  }
-}
-
-function buildForecastRecommendations(
-  assumptions: ForecastAssumptions,
-  scenarios: ForecastScenario[],
-  monteCarlo: MonteCarloSummary,
-  creativeScore: number,
-) {
-  const base = scenarios.find((scenario) => scenario.scenario === 'base')
-  const notes: string[] = []
-  if (assumptions.planningMode === 'goal') {
-    notes.push(`Goal mode converts the target into an implied budget of ${formatMoney(base?.budget ?? assumptions.budget, 'en')}.`)
-  }
-  if (creativeScore < 70) {
-    notes.push('Creative pressure is high; add more fresh assets or reduce daily spend per creative.')
-  } else {
-    notes.push('Creative volume looks sufficient for the planned duration and spend intensity.')
-  }
-  if (monteCarlo.probabilityToTarget < 0.55 && assumptions.goalValue > 0) {
-    notes.push('Target confidence is modest; consider increasing budget or lowering CPM through narrower placement choices.')
-  } else {
-    notes.push('Scenario range is reasonably balanced; base case is suitable for planning discussion.')
-  }
-  if (assumptions.tiktokShare > 70 || assumptions.tiktokShare < 30) {
-    notes.push('Platform mix is concentrated; keep a reallocation option open during early pacing.')
-  }
-  return notes.slice(0, 4)
-}
-
-function forecastTrendRows(rows: ForecastRow[], language: Lang, metric: MetricKey) {
-  const groups = new Map<string, ForecastRow[]>()
-  rows.forEach((row) => {
-    const key = `${row.date}__${row.scenario}`
-    const existing = groups.get(key)
-    if (existing) existing.push(row)
-    else groups.set(key, [row])
-  })
-  const dates = [...new Set(rows.map((row) => row.date))].sort()
-  return dates.map((date) => {
-    const point: Record<string, string | number> = { name: monthDayLabel(date, language) }
-    ;(['downside', 'base', 'upside'] as ForecastScenarioName[]).forEach((scenario) => {
-      const scenarioRows = groups.get(`${date}__${scenario}`) ?? []
-      point[scenario] = forecastRowsMetric(scenarioRows, metric)
-    })
-    return point
-  })
-}
-
-function forecastBreakdownRows(rows: ForecastRow[], metric: MetricKey) {
-  const baseRows = rows.filter((row) => row.scenario === 'base')
-  const groups = new Map<string, ForecastRow[]>()
-  baseRows.forEach((row) => {
-    const key = `${row.platform} | ${row.objective}`
-    groups.set(key, [...(groups.get(key) ?? []), row])
-  })
-  return [...groups.entries()]
-    .map(([name, items]) => ({ name, value: forecastRowsMetric(items, metric) }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 10)
-}
-
-function forecastRowsMetric(rows: ForecastRow[], metric: MetricKey) {
-  const totals = forecastScenarioSummary(rows, 'base', rows.reduce((sum, row) => sum + row.spend, 0), 100)
-  return metricValue(totals, metric)
-}
-
-function topObjectives(records: CampaignRecord[], limit: number) {
-  return aggregateBy(records, (record) => record.objective, (items) => items[0].objective, 'spend')
-    .slice(0, limit)
-    .map((row) => row.name)
-}
-
-function objectiveSpendShare(records: CampaignRecord[], objective: string) {
-  const total = metricTotalFromRecords(records, 'spend') || 1
-  return metricTotalFromRecords(records.filter((record) => record.objective === objective), 'spend') / total
-}
-
-function normalizedObjectiveShares(records: CampaignRecord[], overrides: Record<string, number>) {
-  const objectives = topObjectives(records, 12)
-  const raw = Object.fromEntries(
-    objectives.map((objective) => [objective, overrides[objective] !== undefined ? Math.max(0, overrides[objective]) : objectiveSpendShare(records, objective) * 100]),
-  )
-  const total = Object.values(raw).reduce((sum, value) => sum + value, 0) || 1
-  return Object.fromEntries(Object.entries(raw).map(([objective, value]) => [objective, value / total]))
-}
-
-function creativeSufficiency(records: CampaignRecord[], assumptions: ForecastAssumptions) {
-  const uniqueCreatives = Math.max(1, new Set(records.map((record) => record.creativeName)).size)
-  const days = Math.max(1, new Set(records.map((record) => record.date)).size)
-  const historicalSpendPerCreativeDay = metricTotalFromRecords(records, 'spend') / uniqueCreatives / days || 1000000
-  const plannedSpendPerCreativeDay = Math.max(0, assumptions.budget) / Math.max(1, assumptions.creativeCount) / Math.max(1, assumptions.duration)
-  const intensityScore = clamp(historicalSpendPerCreativeDay / Math.max(1, plannedSpendPerCreativeDay), 0.35, 1.2)
-  const cadenceScore = clamp(assumptions.creativeCount / Math.max(4, assumptions.duration / 4), 0.4, 1.15)
-  return clamp(((intensityScore * 0.62 + cadenceScore * 0.38) / 1.12) * 100, 35, 100)
-}
-
-function creativeRateFactor(score: number) {
-  return clamp(0.72 + score / 360, 0.72, 1.05)
-}
-
-function scenarioMultiplier(scenario: ForecastScenarioName, riskLevel: number) {
-  const risk = riskLevel / 100
-  if (scenario === 'downside') return { cpm: 1 + risk * 0.36, rate: 1 - risk * 0.32 }
-  if (scenario === 'upside') return { cpm: 1 - risk * 0.2, rate: 1 + risk * 0.28 }
-  return { cpm: 1, rate: 1 }
-}
-
-function emptyTotals(): Totals {
-  return {
-    rows: 0,
-    spend: 0,
-    impressions: 0,
-    clicks: 0,
-    clickSpend: 0,
-    clickImpressions: 0,
-    views: 0,
-    viewImpressions: 0,
-    engagements: 0,
-    engagementSpend: 0,
-    engagementImpressions: 0,
-    actions: 0,
-    actionSpend: 0,
-  }
-}
-
-function liftFactor(lift: number) {
-  return Math.max(0.05, 1 + lift / 100)
-}
-
-function metricTotalFromRecords(records: CampaignRecord[], metric: MetricKey) {
-  return metricValue(aggregate(records), metric)
-}
-
-function forecastKey(platform: Platform, objective: string) {
-  return `${platform}__${objective}`
-}
-
-function addDays(date: string, days: number) {
-  const next = new Date(`${date}T00:00:00`)
-  next.setDate(next.getDate() + days)
-  return next.toISOString().slice(0, 10)
-}
-
-function monthDayLabel(date: string, language: Lang) {
-  return new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', { month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00`))
-}
-
-function percentile(values: number[], percentileValue: number) {
-  if (values.length === 0) return 0
-  const index = Math.min(values.length - 1, Math.max(0, Math.round((values.length - 1) * percentileValue)))
-  return values[index]
-}
-
-function normalish(random: () => number) {
-  return (random() + random() + random() + random() + random() + random() - 3) / 3
-}
-
-function seededRandom(seed: number) {
-  let current = seed || 1
-  return () => {
-    current = (current * 1664525 + 1013904223) % 4294967296
-    return current / 4294967296
-  }
-}
-
-function hashString(value: string) {
-  let hash = 2166136261
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return hash >>> 0
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value))
-}
-
-function formatPlainNumber(value: number) {
-  if (!Number.isFinite(value)) return '0'
-  if (Math.abs(value) >= 1000) return Math.round(value).toString()
-  if (Math.abs(value) >= 10) return Number(value.toFixed(1)).toString()
-  return Number(value.toFixed(3)).toString()
-}
-
-async function downloadPlanningPng(ref: React.RefObject<HTMLDivElement | null>, name: string) {
-  if (!ref.current) return
-  const dataUrl = await toPng(ref.current, {
-    backgroundColor: '#f6f7f8',
-    pixelRatio: 2,
-    cacheBust: true,
-  })
-  downloadUrl(dataUrl, `${slugify(name)}-planning-board.png`)
-}
-
-function downloadForecastCsv(result: ForecastResult, assumptions: ForecastAssumptions) {
-  const summaryRows = result.scenarios.map((scenario) => ({
-    section: 'summary',
-    scenario: scenario.scenario,
-    date: '',
-    platform: '',
-    objective: '',
-    spend: scenario.spend,
-    impressions: scenario.impressions,
-    clicks: scenario.clicks,
-    views: scenario.views,
-    engagements: scenario.engagements,
-    actions: scenario.actions,
-    target_metric: assumptions.goalMetric,
-    target_value: assumptions.goalValue,
-    monte_carlo_p10: result.monteCarlo.p10,
-    monte_carlo_p50: result.monteCarlo.p50,
-    monte_carlo_p90: result.monteCarlo.p90,
-    probability_to_target: result.monteCarlo.probabilityToTarget,
-  }))
-  const detailRows = result.rows.map((row) => ({
-    section: 'detail',
-    scenario: row.scenario,
-    date: row.date,
-    platform: row.platform,
-    objective: row.objective,
-    spend: row.spend,
-    impressions: row.impressions,
-    clicks: row.clicks,
-    views: row.views,
-    engagements: row.engagements,
-    actions: row.actions,
-    target_metric: assumptions.goalMetric,
-    target_value: assumptions.goalValue,
-    monte_carlo_p10: '',
-    monte_carlo_p50: '',
-    monte_carlo_p90: '',
-    probability_to_target: '',
-  }))
-  const rows = [...summaryRows, ...detailRows]
-  const headers = Object.keys(rows[0] ?? {})
-  const csv = [headers.join(','), ...rows.map((row) => headers.map((header) => escapeCsv(String(row[header as keyof typeof row] ?? ''))).join(','))].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-  downloadUrl(URL.createObjectURL(blob), 'forecast-planning-simulation.csv')
-}
-
-function escapeCsv(value: string) {
-  if (!/[",\n]/.test(value)) return value
-  return `"${value.replace(/"/g, '""')}"`
-}
-
-function downloadUrl(url: string, filename: string) {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  if (url.startsWith('blob:')) URL.revokeObjectURL(url)
-}
-
-function slugify(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'campaign'
 }
 
 async function loadRecords() {
