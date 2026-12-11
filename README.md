@@ -1,6 +1,6 @@
 # Synthetic Beauty Campaign Dashboard
 
-Interactive, Vercel-ready campaign analytics dashboard built from synthetic beauty campaign CSVs. The app is designed for demo, QA, and planning conversations where the dashboard story should feel realistic without exposing confidential campaign data.
+Automated campaign performance dashboard for weekly Meta × TikTok reporting across multiple beauty brands. This public demo runs on synthetic campaign CSVs, so the reporting story stays realistic without exposing confidential client data.
 
 ## What This Project Contains
 
@@ -8,7 +8,6 @@ Interactive, Vercel-ready campaign analytics dashboard built from synthetic beau
 - Clean dummy TikTok and Facebook campaign CSVs bundled under `dashboard_app/public/data/`.
 - A local-only synthetic data generator in `tools/` for regenerating dummy CSVs from confidential source CSVs.
 - Vercel-safe root and app configs so the dashboard can be deployed from either the repo root or the app folder.
-- A Planning simulator tab for budget, goal, and creative forecast scenarios.
 
 ## Privacy And Data Safety
 
@@ -139,49 +138,6 @@ Tabs:
 - Platform Deep Dive: TikTok vs Facebook pacing, objective mix, and trend comparison.
 - Brand & Objective: brand contribution, objective distribution, and heatmap views.
 - Creative Lab: searchable creative leaderboard, scatter plot, and top or bottom performers.
-- Planning: next-campaign simulation for budget, goal, and creative planning.
-
-## Planning Simulator
-
-The Planning tab is designed to support campaign planning conversations using dummy historical benchmarks only.
-
-Planning modes:
-
-- Budget: start from a campaign budget and estimate delivery.
-- Goal: choose a target KPI and calculate the required budget.
-- Creative: inspect creative sufficiency, fatigue pressure, and pacing risk.
-
-Benchmark sources:
-
-- Current filtered slice.
-- All dummy history.
-
-Simulation controls:
-
-- Budget.
-- Duration.
-- Start date.
-- Platform split.
-- Objective mix.
-- Creative count.
-- CPM, CTR, VTR, engagement, and action lift assumptions.
-- Risk level.
-- Optional platform x objective advanced overrides.
-
-Outputs:
-
-- Realtime KPI cards.
-- Daily spend, platform mix, goal confidence, and creative sufficiency pulse cards.
-- Downside, base, and upside scenario ranges.
-- Monte Carlo P10, P50, P90, and target-hit probability.
-- Forecast trend chart.
-- Platform and objective breakdown.
-- Goal gap.
-- Analyst recommendations.
-- PNG export for the planning board.
-- CSV export for forecast rows and summary values.
-
-The simulator is for planning support, not a statistical guarantee.
 
 ## Synthetic Data Generator
 

@@ -17,7 +17,6 @@
     "vite": "^8.0.12"
   },
   "dependencies": {
-    "html-to-image": "^1.11.13",
     "lucide-react": "^1.16.0",
     "papaparse": "^5.5.3",
     "react": "^19.2.6",
